@@ -1,0 +1,9 @@
+{
+  "five_hour": { "utilization": 1.0, "resets_at": "2026-01-01T04:59:59.900000+00:00" },
+  "seven_day": null,
+  "seven_day_opus": null,
+  "seven_day_sonnet": null,
+  "limits": [
+    { "kind": "session", "group": "session", "percent": 1, "severity": "normal", "is_active": false }
+  ]
+}

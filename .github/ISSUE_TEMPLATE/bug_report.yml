@@ -1,0 +1,87 @@
+name: Bug report
+description: Something in iSessions doesn't work as expected.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report a bug! English or Portuguese are both fine.
+
+        **This page is public. Don't paste tokens, e-mail addresses, `accounts.json` or `.credentials.json`, and check your screenshots.**
+        For security problems, please use private reporting instead (see SECURITY.md).
+
+  - type: input
+    id: isessions-version
+    attributes:
+      label: iSessions version
+      description: It is at the bottom of the Contas tab. If you built it yourself, add the commit (`git rev-parse --short HEAD`).
+      placeholder: "0.1, commit abc1234"
+    validations:
+      required: true
+
+  - type: input
+    id: macos-version
+    attributes:
+      label: macOS version
+      description: Apple menu › About This Mac.
+      placeholder: "macOS 26.1 (25B78)"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: source
+    attributes:
+      label: Where does the account come from?
+      options:
+        - Este Mac (this Mac), default folder
+        - Este Mac (this Mac), another folder
+        - Arquivo (file)
+        - SSH
+        - It happens with --demo too
+        - Not related to an account
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open the panel on the Histórico tab
+        2. ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happened
+      description: Screenshots help a lot. Hide e-mail addresses and account names first, or take them with `--demo`.
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs (optional)
+      description: |
+        Output of `log show --last 5m --info --predicate 'subsystem == "br.dinsights.isessions"'` right after the problem.
+        iSessions doesn't log tokens, but the log can show account names, folders and SSH hosts. Read it and remove them before pasting.
+      render: text
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checks
+      options:
+        - label: I searched the existing issues and this hasn't been reported yet.
+          required: true
+        - label: There is no token, e-mail address or `accounts.json` content in this report.
+          required: true

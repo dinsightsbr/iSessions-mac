@@ -1,0 +1,39 @@
+name: Feature request
+description: Suggest an idea or an improvement for iSessions.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the idea! English or Portuguese are both fine.
+        iSessions aims to stay small, native, read-only and dependency-free. Signing in, renewing tokens and sending prompts are out on purpose (see CONTRIBUTING.md).
+
+        **This page is public. Don't paste tokens, e-mail addresses or `accounts.json`.**
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: What are you trying to do, and what gets in the way today?
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: The idea
+      description: How would you like it to work? Mock-ups or sketches are welcome.
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives you considered
+
+  - type: checkboxes
+    id: contribute
+    attributes:
+      label: Contributing
+      options:
+        - label: I'd like to work on this myself.

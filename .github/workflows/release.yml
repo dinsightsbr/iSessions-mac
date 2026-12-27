@@ -1,0 +1,126 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build and test
+    runs-on: macos-26
+    timeout-minutes: 30
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      zip: ${{ steps.package.outputs.zip }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Toolchain
+        run: |
+          xcodebuild -version
+          swift --version
+
+      - name: Read version
+        id: version
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          plist_version=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Resources/Info.plist)
+          if [[ "$version" != "$plist_version" ]]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match CFBundleShortVersionString $plist_version in Resources/Info.plist"
+            exit 1
+          fi
+          if grep -F "## [$version]" CHANGELOG.md | grep -qi unreleased; then
+            echo "::error::CHANGELOG.md still marks $version as Unreleased"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Test
+        run: swift test
+
+      - name: Build iSessions.app
+        run: bash scripts/build-app.sh
+
+      - name: Package
+        id: package
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          zip="iSessions-$VERSION.zip"
+          ditto -c -k --keepParent build/iSessions.app "$zip"
+          shasum -a 256 "$zip" > "$zip.sha256"
+          cat "$zip.sha256"
+          echo "zip=$zip" >> "$GITHUB_OUTPUT"
+          echo "sha256=$(cut -d ' ' -f 1 "$zip.sha256")" >> "$GITHUB_OUTPUT"
+          echo "archs=$(lipo -archs build/iSessions.app/Contents/MacOS/iSessions)" >> "$GITHUB_OUTPUT"
+
+      - name: Release notes
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          SHA256: ${{ steps.package.outputs.sha256 }}
+          ZIP: ${{ steps.package.outputs.zip }}
+          ARCHS: ${{ steps.package.outputs.archs }}
+        run: |
+          # The section of CHANGELOG.md for this version, without its heading; it ends at the
+          # next version heading or at the link references at the bottom of the file.
+          awk -v v="$VERSION" '
+            /^## \[/ { if (found) exit; if (index($0, "## [" v "]") == 1) { found = 1; next } }
+            /^\[[^]]+\]: / { if (found) exit }
+            found { print }
+          ' CHANGELOG.md > notes.md
+          if [[ ! -s notes.md ]]; then
+            echo "::error::No section for $VERSION in CHANGELOG.md"
+            exit 1
+          fi
+          {
+            echo
+            echo "### Install"
+            echo
+            echo "Download \`$ZIP\`, unzip it and move \`iSessions.app\` to \`/Applications\`. The app is signed ad hoc and not notarized, so macOS blocks it the first time. Open it once, then go to System Settings › Privacy & Security and choose **Open Anyway**, or run \`xattr -dr com.apple.quarantine /Applications/iSessions.app\`."
+            echo
+            echo "Built for: \`$ARCHS\` (\`arm64\` is Apple silicon, \`x86_64\` is Intel)."
+            echo
+            echo "SHA-256 of \`$ZIP\`: \`$SHA256\`"
+          } >> notes.md
+          cat notes.md
+
+      - name: Keep the files for the publish job
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release
+          path: |
+            ${{ steps.package.outputs.zip }}
+            ${{ steps.package.outputs.zip }}.sha256
+            notes.md
+          if-no-files-found: error
+          retention-days: 1
+
+  # The only job that can write to the repository. It runs no code from it.
+  publish:
+    name: Publish
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.build.outputs.version }}
+          ZIP: ${{ needs.build.outputs.zip }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" "$ZIP" "$ZIP.sha256" \
+            --title "iSessions $VERSION" \
+            --notes-file notes.md \
+            --verify-tag
